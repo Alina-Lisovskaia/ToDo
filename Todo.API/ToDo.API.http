@@ -1,0 +1,27 @@
+@ToDo.API_HostAddress = https://localhost:7132
+@token = paste-token-here
+
+### Register once
+POST {{ToDo.API_HostAddress}}/api/user
+Content-Type: application/json
+
+{
+  "login": "student",
+  "passwordHash": "student-example-password"
+}
+
+### Log in and copy token from the response
+POST {{ToDo.API_HostAddress}}/api/user/login
+Content-Type: application/json
+
+{
+  "login": "student",
+  "password": "student-example-password"
+}
+
+### Protected route without token (401)
+GET {{ToDo.API_HostAddress}}/api/todo
+
+### Protected route with token (200)
+GET {{ToDo.API_HostAddress}}/api/todo
+Authorization: Bearer {{token}}
