@@ -47,8 +47,10 @@ namespace ToDo.API.Service.Todo
 
             string sql = """
                 insert into tasks (title, description, id_users, id_categories, id_status)
-                select @Title, @Description, @User, id_categories, @Status
-                from categories where id_categories = @Category and id_users = @User
+                select @Title, @Description, @User, c.id_categories, s.id_status
+                from categories as c
+                cross join status as s
+                where c.id_categories = @Category and s.id_status = @Status
                 """;
             using var cmd = new MySqlCommand(sql, conn);
             cmd.Parameters.AddWithValue("@Title", todo.Name);
@@ -117,7 +119,10 @@ namespace ToDo.API.Service.Todo
                     id_status = coalesce(@Status, id_status)
                 where id_tasks = @Id and id_users = @User
                     and (@Category is null or exists (
-                        select 1 from categories where id_categories = @Category and id_users = @User
+                        select 1 from categories as c where c.id_categories = @Category
+                    ))
+                    and (@Status is null or exists (
+                        select 1 from status as s where s.id_status = @Status
                     ))
                 """;
             using var cmd = new MySqlCommand(sql, conn);
