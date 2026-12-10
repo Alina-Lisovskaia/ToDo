@@ -38,7 +38,7 @@ namespace ToDo.API.Service.User
             return users;
         }
 
-        public UserItem Add(CreateUserDto item)
+        public UserItem? Add(CreateUserDto item)
         {
             var newItem = new UserItem { Login = item.Login };
             newItem.PasswordHash = _hasher.HashPassword(newItem, item.Password);
@@ -46,12 +46,22 @@ namespace ToDo.API.Service.User
             using var conn = new MySqlConnection(_connectionString);
             conn.Open();
 
-            string sql = "insert into users (login, password_hash) values (@Login, @Password_Hash)";
+            string sql = """
+                insert into users (login, password_hash, id_role)
+                select @Login, @Password_Hash, min(id_role)
+                from `role`
+                where `role` = @Role
+                having count(*) = 1
+                """;
             using var cmd = new MySqlCommand(sql, conn);
             cmd.Parameters.AddWithValue("@Login", newItem.Login);
             cmd.Parameters.AddWithValue("@Password_Hash", newItem.PasswordHash);
+            cmd.Parameters.AddWithValue("@Role", item.Role);
 
-            cmd.ExecuteNonQuery();
+            if (cmd.ExecuteNonQuery() == 0)
+            {
+                return null;
+            }
             newItem.Id_User = (int)cmd.LastInsertedId;   
             return newItem;
         }
@@ -76,6 +86,22 @@ namespace ToDo.API.Service.User
             }
             return null;
         }
+        public string? FindRole(int userId)
+        {
+            using var conn = new MySqlConnection(_connectionString);
+            conn.Open();
+
+            const string sql = """
+                select r.`role`
+                from users
+                inner join `role` as r on r.id_role = users.id_role
+                where users.id_users = @UserId
+                """;
+            using var cmd = new MySqlCommand(sql, conn);
+            cmd.Parameters.AddWithValue("@UserId", userId);
+            return cmd.ExecuteScalar() as string;
+        }
+
         public UserItem? Login(LoginUserDto item)
         {
             using var conn = new MySqlConnection(_connectionString);
