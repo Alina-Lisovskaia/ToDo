@@ -3,10 +3,12 @@ using ToDo.API.Service.Categories;
 using ToDo.API.Service.Status;
 using ToDo.API.Service.User;
 using ToDo.API.Service.Jwt;
+using ToDo.API.Models;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.Extensions.FileProviders;
 using Microsoft.IdentityModel.Tokens;
 using System.Text;
+using System.Security.Claims;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -51,6 +53,35 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             ValidateIssuerSigningKey = true,
             IssuerSigningKey = signingKey,
             ClockSkew = TimeSpan.Zero
+        };
+        options.Events = new JwtBearerEvents
+        {
+            OnTokenValidated = context =>
+            {
+                if (context.Principal?.Identity is not ClaimsIdentity identity ||
+                    !int.TryParse(identity.FindFirst(ClaimTypes.NameIdentifier)?.Value, out int userId) ||
+                    userId <= 0)
+                {
+                    context.Fail("Invalid user ID.");
+                    return Task.CompletedTask;
+                }
+
+                var users = context.HttpContext.RequestServices.GetRequiredService<IUserService>();
+                var role = users.FindRole(userId);
+                if (role is not (UserRoles.User or UserRoles.Admin or UserRoles.SuperAdmin))
+                {
+                    context.Fail("No valid user role.");
+                    return Task.CompletedTask;
+                }
+
+                foreach (var claim in identity.FindAll(identity.RoleClaimType).ToArray())
+                {
+                    identity.RemoveClaim(claim);
+                }
+
+                identity.AddClaim(new Claim(identity.RoleClaimType, role));
+                return Task.CompletedTask;
+            }
         };
     });
 

@@ -39,6 +39,23 @@ namespace ToDo.API.Controllers
             var token = _jwtService.CreateToken(user);
             return new OkObjectResult(new { token });
         }
+        [AllowAnonymous]
+        [HttpPost("register")]
+        public IActionResult Register([FromBody] RegisterUserDto? item)
+        {
+            if (item == null)
+            {
+                return BadRequest();
+            }
+
+            return CreateAccount(new CreateUserDto
+            {
+                Login = item.Login,
+                Password = item.Password,
+                Role = UserRoles.User
+            });
+        }
+
         [HttpGet("me")]
         public IActionResult GetCurrentUser()
         {
@@ -57,6 +74,7 @@ namespace ToDo.API.Controllers
         }
 
         [HttpGet]
+        [Authorize(Roles = UserRoles.Admin + "," + UserRoles.SuperAdmin)]
         public IEnumerable<UserItem> GetAll()
         {
             return UserItems.GetAll();
@@ -65,6 +83,12 @@ namespace ToDo.API.Controllers
         [HttpGet("{id}", Name = "GetUser")]
         public IActionResult GetById(int id)
         {
+            if (User.FindFirstValue(ClaimTypes.NameIdentifier) != id.ToString() &&
+                !User.IsInRole(UserRoles.Admin) && !User.IsInRole(UserRoles.SuperAdmin))
+            {
+                return Forbid();
+            }
+
             var item = UserItems.Find(id);
             if (item == null)
             {
@@ -72,15 +96,35 @@ namespace ToDo.API.Controllers
             }
             return new OkObjectResult(item);
         }
-        [AllowAnonymous]
+        [Authorize(Roles = UserRoles.SuperAdmin)]
         [HttpPost]
-        public IActionResult Create([FromBody] CreateUserDto item)
+        public IActionResult Create([FromBody] CreateUserDto? item)
         {
-            if (item == null || string.IsNullOrWhiteSpace(item.Login) || string.IsNullOrWhiteSpace(item.Password))
+            if (item == null)
             {
                 return BadRequest();
             }
-            UserItem newItem = UserItems.Add(item);
+            if (item.Role is not (UserRoles.User or UserRoles.Admin))
+            {
+                return BadRequest("Role must be user or admin.");
+            }
+
+            return CreateAccount(item);
+        }
+
+        private IActionResult CreateAccount(CreateUserDto item)
+        {
+            if (string.IsNullOrWhiteSpace(item.Login) || string.IsNullOrWhiteSpace(item.Password))
+            {
+                return BadRequest();
+            }
+
+            var newItem = UserItems.Add(item);
+            if (newItem == null)
+            {
+                return Problem("The requested role could not be resolved.");
+            }
+
             return CreatedAtRoute("GetUser", new { id = newItem.Id_User }, newItem);
         }
         [HttpPatch("{id}")]
