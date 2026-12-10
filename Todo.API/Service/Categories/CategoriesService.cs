@@ -17,9 +17,8 @@ namespace ToDo.API.Service.Categories
             using var conn = new MySqlConnection(_connectionString);
             conn.Open();
 
-            string sql = "select id_categories, name_c from categories where id_users = @User";
+            string sql = "select id_categories, name_c from categories";
             using var cmd = new MySqlCommand(sql, conn);
-            cmd.Parameters.AddWithValue("@User", userId);
             using var reader = cmd.ExecuteReader();
 
             while (reader.Read())
@@ -40,10 +39,9 @@ namespace ToDo.API.Service.Categories
             using var conn = new MySqlConnection(_connectionString);
             conn.Open();
 
-            string sql = "insert into categories (name_c, id_users) values (@Name_c, @User)";
+            string sql = "insert into categories (name_c) values (@Name_c)";
             using var cmd = new MySqlCommand(sql, conn);
             cmd.Parameters.AddWithValue("@Name_c", newItem.Name_c);
-            cmd.Parameters.AddWithValue("@User", userId);
 
             cmd.ExecuteNonQuery();
             newItem.Id_Categories = (int)cmd.LastInsertedId;
@@ -54,10 +52,9 @@ namespace ToDo.API.Service.Categories
             using var conn = new MySqlConnection(_connectionString);
             conn.Open();
 
-            string sql = "select id_categories, name_c from categories where id_categories = @Id and id_users = @User";
+            string sql = "select id_categories, name_c from categories where id_categories = @Id";
             using var cmd = new MySqlCommand(sql, conn);
             cmd.Parameters.AddWithValue("@Id", id_categories);
-            cmd.Parameters.AddWithValue("@User", userId);
 
             using var reader = cmd.ExecuteReader();
             if (reader.Read())
@@ -78,10 +75,13 @@ namespace ToDo.API.Service.Categories
             using var conn = new MySqlConnection(_connectionString);
             conn.Open();
 
-            string sql = "delete from categories where id_categories = @Id and id_users = @User";
+            string sql = """
+                delete from categories
+                where id_categories = @Id
+                    and not exists (select 1 from tasks as t where t.id_categories = @Id)
+                """;
             using var cmd = new MySqlCommand(sql, conn);
             cmd.Parameters.AddWithValue("@Id", id_categories);
-            cmd.Parameters.AddWithValue("@User", userId);
             if (cmd.ExecuteNonQuery() == 0) return null;
 
             return existing;
@@ -96,11 +96,10 @@ namespace ToDo.API.Service.Categories
             using var conn = new MySqlConnection(_connectionString);
             conn.Open();
 
-            string sql = "update categories set name_c = @Name_c where id_categories = @Id and id_users = @User";
+            string sql = "update categories set name_c = @Name_c where id_categories = @Id";
             using var cmd = new MySqlCommand(sql, conn);
             cmd.Parameters.AddWithValue("@Name_c", newCategories);
             cmd.Parameters.AddWithValue("@Id", id_categories);
-            cmd.Parameters.AddWithValue("@User", userId);
 
             cmd.ExecuteNonQuery();
 
